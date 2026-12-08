@@ -1,0 +1,12 @@
+name: T2 callee
+on:
+  workflow_call:
+    inputs:
+      x:
+        type: boolean
+        default: true
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo callee-ok
