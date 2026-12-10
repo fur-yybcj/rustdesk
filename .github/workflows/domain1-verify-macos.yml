@@ -1,0 +1,41 @@
+name: Verify domain1 macOS artifacts
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          name: domain1-macos-${{ matrix.arch }}
+          path: candidate
+      - name: Mount and verify DMG payload
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -e
+          DMG="$(find candidate -name '*.dmg' -print -quit)"
+          test -n "$DMG"
+          hdiutil verify "$DMG"
+          mkdir -p mounted
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/mounted" "$DMG"
+          trap 'hdiutil detach "$PWD/mounted" || true' EXIT
+          python3 release/verify_domain_dmg.py "$DMG" "$EXPECTED_ARCH" "$PWD/mounted"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: domain1-final-verification-${{ matrix.arch }}
+          path: macos-verification-*.json
